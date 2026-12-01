@@ -325,7 +325,7 @@ end
 
 --- @return string
 function CopilotProvider._get_default_model()
-  return "claude-sonnet-4.5"
+  return "github-copilot/claude-sonnet-5"
 end
 
 --- @class CursorAgentProvider : _99.Providers.BaseProvider
