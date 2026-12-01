@@ -243,6 +243,20 @@ vim.keymap.set("n", "<leader>9p", function()
 end)
 ```
 
+### snacks.nvim
+If you use [snacks.nvim](https://github.com/folke/snacks.nvim) instead of telescope or fzf-lua, the same pickers are available:
+
+```lua
+vim.keymap.set("n", "<leader>9m", function()
+  require("99.extensions.snacks").select_model()
+end)
+
+vim.keymap.set("n", "<leader>9p", function()
+  require("99.extensions.snacks").select_provider()
+end)
+```
+```
+
 ## Reporting a bug
 To report a bug, please provide the full running debug logs. This may require a bit of back and forth.
 
