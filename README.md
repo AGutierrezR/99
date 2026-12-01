@@ -1,474 +1,194 @@
 # 99
-The AI client that Neovim deserves, built by those that still enjoy to code.
+A Neovim AI client configured for my personal taste and workflow needs.
 
-## IF YOU ARE HERE FROM [THE YT VIDEO](https://www.youtube.com/watch?v=ws9zR-UzwTE)
-So many things have changed.  So please be careful!
+Forked from the original project to suit my development style and AI integration preferences.
 
-## WARNING :: API CHANGES RIGHT NOW
-It will happen that apis will disapear or be changed.  Sorry, this is an BETA product.
+## About
+This is a personal fork of 99, tailored for my day-to-day Neovim workflow. The core functionality remains the same, but configuration and usage patterns reflect my personal preferences for how AI assistance should integrate with text editing.
 
-## Project Direction
-This repo is meant to be my exploration grounds for using AI mixed with tradcoding.
+I believe that hand coding combined with thoughtful AI assistance creates the best development experience, and this fork embodies that philosophy for my use case.
 
-I believe that hand coding is still very important and the best products i know
-of today still do that (see opencode vs claude code)
+## Saved Prompts
+You can save and reuse prompts across sessions. Prompts are stored in `data/99/prompts.json` and managed automatically.
 
-## Warning
-1. Prompts are still evolving and can be massively improved
-2. Prompt templates can now be overridden via `opts.prompts` in `setup()` (merged over defaults)
-3. The `role` prompt is now injected into every request context
-4. Officially in beta, but api can still change.  unlikely at this point
+### Pick a saved prompt
+Use `<leader>9p` (or call `_99.pick_saved_prompt()`) to browse and select from your saved prompts. This will present a picker with all saved prompts and run the selected one via `_99.visual()`.
 
-# 99
-The AI Neovim experience
+```lua
+-- Manually trigger the picker
+_99.pick_saved_prompt()
+```
 
-## _99
-99 is an agentic workflow that is meant to meld the current programmers ability
-with the amazing powers of LLMs.  Instead of being a replacement, its meant to
-augment the programmer.
+### Delete a saved prompt
+Use `_99.delete_saved_prompt()` to remove a specific saved prompt from the list.
 
-As of now, the direction of 99 is to progress into agentic programming and surfacing
-of information.  In the beginning and the original youtube video was about replacing
-specific pieces of code.  The more i use 99 the more i realize the better use is
-through `search` and `work`
+### Auto-save prompts
+Prompts are automatically saved after successful requests via the `auto_save_prompts` option (default: `true`). You can disable this with:
+
+```lua
+_99.setup({
+    auto_save_prompts = false,
+})
+```
+
+## Quick Start
+```lua
+{
+    "AGutierrezR/99",
+    config = function()
+        local _99 = require("99")
+        _99.setup({
+            -- Personal provider and model preferences
+            provider = _99.Providers.OpenCodeProvider,
+            model = "opencode/beam-free", -- run `opencode models` to see list
+            -- ...
+        })
+    end,
+}
+```
+
+## Core Concepts
+99 is an agentic workflow that melds the current programmer's ability with the amazing powers of LLMs. Instead of being a replacement, it's meant to augment the programmer.
+
+The direction of 99 progresses into agentic programming and surfacing of information. Through `search` and `work`, you can find and fix code, debug tests, and manage development tasks.
 
 ### Basic Setup
 ```lua
-	{
-		"ThePrimeagen/99",
-		config = function()
-			local _99 = require("99")
+{
+    "ThePrimeagen/99",
+    config = function()
+        local _99 = require("99")
 
-            -- For logging that is to a file if you wish to trace through requests
-            -- for reporting bugs, i would not rely on this, but instead the provided
-            -- logging mechanisms within 99.  This is for more debugging purposes
-            local cwd = vim.uv.cwd()
-            local basename = vim.fs.basename(cwd)
-			_99.setup({
-                -- provider = _99.Providers.ClaudeCodeProvider,  -- default: OpenCodeProvider
-				logger = {
-					level = _99.DEBUG,
-					path = "/tmp/" .. basename .. ".99.debug",
-					print_on_error = true,
-				},
-                -- When setting this to something that is not inside the CWD tools
-                -- such as claude code or opencode will have permission issues
-                -- and generation will fail refer to tool documentation to resolve
-                -- https://opencode.ai/docs/permissions/#external-directories
-                -- https://code.claude.com/docs/en/permissions#read-and-edit
-                tmp_dir = "./tmp",
+        local cwd = vim.uv.cwd()
+        local basename = vim.fs.basename(cwd)
+        _99.setup({
+            logger = {
+                level = _99.DEBUG,
+                path = "/tmp/" .. basename .. ".99.debug",
+                print_on_error = true,
+            },
+            tmp_dir = "./tmp",
 
-                --- Completions: #rules and @files in the prompt buffer
-                completion = {
-                    -- I am going to disable these until i understand the
-                    -- problem better.  Inside of cursor rules there is also
-                    -- application rules, which means i need to apply these
-                    -- differently
-                    -- cursor_rules = "<custom path to cursor rules>"
+            completion = {
+                source = "cmp" | "blink",
+            },
 
-                    --- A list of folders where you have your own SKILL.md
-                    --- Expected format:
-                    --- /path/to/dir/<skill_name>/SKILL.md
-                    ---
-                    --- Example:
-                    --- Input Path:
-                    --- "scratch/custom_rules/"
-                    ---
-                    --- Output Rules:
-                    --- {path = "scratch/custom_rules/vim/SKILL.md", name = "vim"},
-                    --- ... the other rules in that dir ...
-                    ---
-                    custom_rules = {
-                      "scratch/custom_rules/",
-                    },
+            md_files = {
+                "AGENT.md",
+            },
+        })
 
-                    --- Configure @file completion (all fields optional, sensible defaults)
-                    files = {
-                        -- enabled = true,
-                        -- max_file_size = 102400,     -- bytes, skip files larger than this
-                        -- max_files = 5000,            -- cap on total discovered files
-                        -- exclude = { ".env", ".env.*", "node_modules", ".git", ... },
-                    },
+        -- Visual mode selection
+        vim.keymap.set("v", "<leader>9v", function()
+            _99.visual()
+        end)
 
-                    --- What autocomplete you use.
-                    source = "cmp" | "blink",
-                },
+        -- Cancel in-flight requests
+        vim.keymap.set("n", "<leader>9x", function()
+            _99.stop_all_requests()
+        end)
 
-                --- WARNING: if you change cwd then this is likely broken
-                --- ill likely fix this in a later change
-                ---
-                --- md_files is a list of files to look for and auto add based on the location
-                --- of the originating request.  That means if you are at /foo/bar/baz.lua
-                --- the system will automagically look for:
-                --- /foo/bar/AGENT.md
-                --- /foo/AGENT.md
-                --- assuming that /foo is project root (based on cwd)
-				md_files = {
-					"AGENT.md",
-				},
-			})
-
-            -- take extra note that i have visual selection only in v mode
-            -- technically whatever your last visual selection is, will be used
-            -- so i have this set to visual mode so i dont screw up and use an
-            -- old visual selection
-            --
-            -- likely ill add a mode check and assert on required visual mode
-            -- so just prepare for it now
-			vim.keymap.set("v", "<leader>9v", function()
-				_99.visual()
-			end)
-
-            --- if you have a request you dont want to make any changes, just cancel it
-			vim.keymap.set("n", "<leader>9x", function()
-				_99.stop_all_requests()
-			end)
-
-			vim.keymap.set("n", "<leader>9s", function()
-				_99.search()
-			end)
-		end,
-	},
+        -- Search
+        vim.keymap.set("n", "<leader>9s", function()
+            _99.search()
+        end)
+    end,
+}
 ```
 
-### Usage
-I would highly recommend trying out `search` as its the direction the library is going
+## Usage
+I highly recommend trying out `search` as it's the direction the library is going.
 
 ```lua
 _99.search()
 ```
 
-See search for more details
+### Available Commands
+| Name | Description |
+|---|---|
+| `setup` | Sets up 99. Must be called for this library to work. Configures in-flight request spinners, default values, and completion. |
+| `search` | Performs a search across your project with the prompt you provide and returns locations with notes for your quick fix list. |
+| `vibe` | Asks the AI provider to perform a vibe session. |
+| `open` | Opens a selection window to display last interaction contents. For search and vibe, opens the qfix window. |
+| `visual` | Takes your current selection and sends it along with a prompt, replacing your visual selection with results. |
+| `view_logs` | View logs from previous requests. |
+| `stop_all_requests` | Stops all in-flight requests (kills the underlying process). |
+| `clear_previous_requests` | Clears all previous search and visual operations. |
+| `pick_saved_prompt` | Pick a saved prompt from the prompt list and run it via visual mode. Presents a picker with all saved prompts. |
+| `delete_saved_prompt` | Delete a specific saved prompt from the saved prompts list. |
 
-### Description
-| Name | Type | Default Value |
-| --- | --- | --- |
-| `setup` | `fun(opts?: _99.Options): nil` | - |
-| `search` | `fun(opts: _99.ops.SearchOpts): _99.TraceID` | - |
-| `vibe` | `fun(opts?: _99.ops.Opts): _99.TraceID \| nil` | - |
-| `open` | `fun(): nil` | - |
-| `visual` | `fun(opts: _99.ops.Opts): _99.TraceID` | - |
-| `view_logs` | `fun(): nil` | - |
-| `stop_all_requests` | `fun(): nil` | - |
-| `clear_previous_requests` | `fun(): nil` | - |
-| `Extensions` | `_99.Extensions` | - |
+## API
 
-### API
-
-#### setup
-Sets up _99.  Must be called for this library to work.  This is how we setup
-in flight request spinners, set default values, get completion to work the
-way you want it to.
-
-#### search
-Performs a search across your project with the prompt you provide and return out a list of
-locations with notes that will be put into your quick fix list.
-
-#### vibe
-will ask opencode or whatever provider currently being used to perform a vibe
-session.
-
-#### open
-Opens a selection window for you to select the last interaction to open
-and display its contents in a way that makes sense for its type.  For
-search and vibe, it will open the qfix window.  For tutorial, it will open
-the tutorial window.
-
-#### visual
-takes your current selection and sends that along with the prompt provided and replaces
-your visual selection with the results
-
-#### view_logs
-view_logs allows you to select the request you want to see and then you
-get to see the logs.
-
-#### stop_all_requests
-stops all in flight requests.  this means that the underlying process will
-be killed (OpenCode) and any result will be discared
-
-#### clear_previous_requests
-clears all previous search and visual operations
-
-#### Extensions
-check out Worker for cool abstraction on search and vibe
-
-## _99.Extensions.Worker
-A persistent way to keep track of work.
-
-this will likely be where the most change and focus goes into.  I would like
-to take this into worktree territory and be able to swap between stuff super
-slick.
-
-Until then, it is going to be a single bit of work that you can provide
-the description and then use search to find what is left that needs to be done.
-
-### Description
-| Name | Type | Default Value |
-| --- | --- | --- |
-| `set_work` | `fun(opts?: _99.WorkOpts): nil` | - |
-| `search` | `fun(): nil` | - |
-
-### API
-
-#### set_work
-will set the work for the project.  If opts provide a description then no
-input capture of work description will be required
-
-#### search
-will use _99.search to find what is left to be done for this work item to be
-considered done
-
-## _99.Options
-No description.
-
-### Description
-| Name | Type | Default Value |
-| --- | --- | --- |
-| `logger` | `_99.Logger.Options \| nil` | - |
-| `model` | `string \| nil` | - |
-| `in_flight_options` | `_99.StatusWindow.Opts \| nil` | - |
-| `md_files` | `string[] \| nil` | - |
-| `provider` | `_99.Providers.BaseProvider \| nil` | - |
-| `provider_extra_args` | `string[] \| nil` | - |
-| `display_errors` | `boolean \| nil` | - |
-| `auto_add_skills` | `boolean \| nil` | - |
-| `completion` | `_99.Completion \| nil` | - |
-| `tmp_dir` | `string \| nil` | - |
-| `prompts` | `table \| nil` | - |
-| `max_retries` | `number \| nil` | 1 |
-| `validate_output` | `function \| nil` | - |
-| `auto_save_prompts` | `boolean \| nil` | true |
-| `prompts_file` | `string \| nil` | data/99/prompts.json |
-### API
-
-#### logger
-No description.
-
-#### model
-No description.
-
-#### in_flight_options
-No description.
-
-#### md_files
-No description.
-
-#### provider
-No description.
-
-#### provider_extra_args
-No description.
-
-#### display_errors
-No description.
-
-#### auto_add_skills
-No description.
-
-#### completion
-No description.
-
-#### tmp_dir
-No description.
-
-#### prompts
-Override prompt templates merged over defaults (e.g. `prompts = { prompts = { role = function() return "..." end } }`).
-
-#### max_retries
-Number of automatic retries when output is invalid/empty (default 1).
-
-#### validate_output
-Custom validation function `fun(response, context) -> boolean` for retry logic.
-
-#### auto_save_prompts
-Automatically save successful user prompts to `prompts_file`.
-
-#### prompts_file
-Path to JSON file storing saved prompts.
-
-## _99.State.Tracking
-No description.
-
-### Description
-| Name | Type | Default Value |
-| --- | --- | --- |
-| `history` | `_99.Prompt[]` | - |
-| `id_to_request` | `table<number, _99.Prompt>` | - |
-| `setup` | `fun(opts: _99.State.Tracking.Config.Options): nil` | - |
-
-### API
-
-#### history
-No description.
-
-#### id_to_request
-No description.
-
-#### setup
-No description.
-
-## _99.ops.Opts
-The options that are used throughout all the interations with 99.  This
-includes search, visual, and others
-
-### Description
-| Name | Type | Default Value |
-| --- | --- | --- |
-| `additional_prompt` | `string \| nil` | - |
-| `additional_rules` | `_99.Agents.Rule[] \| nil` | - |
-
-### API
-
-#### additional_prompt
-by providing `additional_prompt` you will not be required to provide a prompt.
-this allows you to define actions based on remaps
+### setup
+Sets up 99. Must be called for this library to work. This is how we set up in-flight request spinners, set default values, get completion to work the way you want it to.
 
 ```lua
-remap("n", "<leader>9d", function()
-  --- this function could be used to auto debug your project
-  _99.search({
-    additional_prompt = [[
-run `make test` and debug the test failures and provide me a comprehensive set of steps where
-the tests are breaking ]]
-  })
-end)
+_99.setup({
+    provider = _99.Providers.OpenCodeProvider,
+    model = "sonnet-4",
+    logger = {
+        level = _99.DEBUG,
+        path = "/tmp/99.debug",
+    },
+    auto_save_prompts = true,
+})
 ```
 
-This would kick off a search job that will run your tests in the background.
-the resulting failures would be diagnosed and search results would be transfered
-into a quick fix list.
+### search
+Performs a search across your project with the prompt you provide and returns out a list of locations with notes that will be put into your quick fix list.
 
-#### additional_rules
-can be used to provide extra args.  If you have a skill called "cloudflare" you could
-provide the rule for cloudflare and its context will be injected into your request
+### vibe
+Asks the AI provider currently being used to perform a vibe session.
 
-## _99.ops.SearchOpts
-See `_99.opts.Opts` for more information.
+### open
+Opens a selection window for you to select the last interaction to open and display its contents in a way that makes sense for its type.
 
-There are no properties yet.  But i would like to tweek some behavior based on opts
+### visual
+Takes your current selection and sends that along with the prompt provided and replaces your visual selection with the results.
 
-### Description
-| Name | Type | Default Value |
-| --- | --- | --- |
-| - | - | - |
+### view_logs
+View logs allows you to select the request you want to see and then you get to see the logs.
 
-### API
-No properties.
+### stop_all_requests
+Stops all in-flight requests. This means the underlying process will be killed (OpenCode) and any result will be discarded.
 
-## _99.WorkOpts
-No description.
+### clear_previous_requests
+Clears all previous search and visual operations.
 
-### Description
-| Name | Type | Default Value |
-| --- | --- | --- |
-| `description` | `string \| nil` | - |
+### Extensions
+Check out Worker for a cool abstraction on search and vibe. Until it takes into worktree territory and you can swap between setups super slick, it is going to be a single bit of work that you can provide the description and then use search to find what is left that needs to be done.
 
-### API
+## _99.Extensions.Worker
+A persistent way to keep track of work. This will likely be where the most change and focus goes into. I would like to take this into worktree territory and be able to swap between stuff super slick.
 
-#### description
-No description.
+Until then, it is going to be a single bit of work that you can provide the description and then use search to find what is left that needs to be done.
 
-## _99.Completion
-No description.
+### set_work
+Will set the work for the project. If opts provide a description then no input capture of work description will be required.
 
-### Description
-| Name | Type | Default Value |
-| --- | --- | --- |
-| `source` | `"cmp" \| "blink" \| nil` | - |
-| `custom_rules` | `string[]` | - |
-| `files` | `_99.Files.Config?` | - |
+### search
+Will use _99.search to find what is left to be done for this work item to be considered done.
 
-### API
+## _99.Options
+Configuration options for 99.
 
-#### source
-No description.
-
-#### custom_rules
-No description.
-
-#### files
-No description.
-
-## _99.Logger.Options
-No description.
-
-### Description
-| Name | Type | Default Value |
-| --- | --- | --- |
-| `level` | `number?` | - |
-| `type` | `"print" \| "void" \| "file" \| nil` | - |
-| `path` | `string?` | - |
-| `print_on_error` | `boolean \| nil` | - |
-| `max_requests_cached` | `number \| nil` | - |
-
-### API
-
-#### level
-No description.
-
-#### type
-No description.
-
-#### path
-No description.
-
-#### print_on_error
-No description.
-
-#### max_requests_cached
-No description.
-
-## _99.StatusWindow.Opts
-this is pure a class for testing.   helps controls timings
-
-### Description
-| Name | Type | Default Value |
-| --- | --- | --- |
-| `throbber_opts` | `_99.Throbber.Opts \| nil` | - |
-| `in_flight_interval` | `number \| nil` | - |
-| `enable` | `boolean \| nil` | - |
-
-### API
-
-#### throbber_opts
-options for the throbber in the top left
-
-#### in_flight_interval
-frequency in which the in-flight interval checks to see if it should be
-displayed / removed
-
-#### enable
-defaults to true
-
-## _99.Agents.Rule
-No description.
-
-### Description
-| Name | Type | Default Value |
-| --- | --- | --- |
-| `name` | `string` | - |
-| `path` | `string` | - |
-| `absolute_path` | `string?` | - |
-
-### API
-
-#### name
-No description.
-
-#### path
-No description.
-
-#### absolute_path
-No description.
-
-## Completions
-
-When prompting, you can reference rules and files to add context to your request.
-
-- `#` references rules — type `#` in the prompt to autocomplete rule files from your configured rule directories
-- `@` references files — type `@` to fuzzy-search project files
-
-Referenced content is automatically resolved and injected into the AI context. Requires cmp (`source = "cmp"` in your completion config).
+| Name | Type | Default Value | Description |
+|---|---|---|---|
+| `logger` | `_99.Logger.Options \| nil` | - | Logger configuration |
+| `model` | `string \| nil` | - | AI model to use |
+| `in_flight_options` | `_99.StatusWindow.Opts \| nil` | - | Status window options |
+| `md_files` | `string[] \| nil` | - | Markdown files to auto-add based on location |
+| `provider` | `_99.Providers.BaseProvider \| nil` | - | AI provider to use |
+| `provider_extra_args` | `string[] \| nil` | - | Extra arguments for the provider |
+| `display_errors` | `boolean \| nil` | - | Display errors in UI |
+| `auto_add_skills` | `boolean \| nil` | - | Automatically add skills |
+| `completion` | `_99.Completion \| nil` | - | Completion source configuration |
+| `tmp_dir` | `string \| nil` | - | Temporary directory for operations |
+| `prompts` | `table \| nil` | - | Override prompt templates merged over defaults |
+| `max_retries` | `number \| nil` | 1 | Number of automatic retries when output is invalid/empty |
+| `validate_output` | `function \| nil` | - | Custom validation function for retry logic |
+| `auto_save_prompts` | `boolean \| nil` | `true` | Automatically save successful user prompts to `prompts_file` |
+| `prompts_file` | `string \| nil` | `data/99/prompts.json` | Path to JSON file storing saved prompts |
 
 ## Providers
 99 supports multiple AI CLI backends. Set `provider` in your setup to switch. If you don't set `model`, the provider's default is used.
@@ -484,7 +204,6 @@ Referenced content is automatically resolved and injected into the AI context. R
 ```lua
 _99.setup({
     provider = _99.Providers.ClaudeCodeProvider,
-    -- model is optional, overrides the provider's default
     model = "claude-sonnet-4-5",
 })
 ```
@@ -492,7 +211,6 @@ _99.setup({
 ## Extensions
 
 ### Telescope Model Selector
-
 If you have [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim) installed, you can switch models on the fly via the Telescope picker:
 
 ```lua
@@ -504,7 +222,6 @@ end)
 The selected model is used for all subsequent requests in the current session.
 
 ### Telescope Provider Selector
-
 Switch between providers (OpenCode, Claude, Cursor, Kiro) without restarting Neovim. Switching provider also resets the model to that provider's default.
 
 ```lua
@@ -514,7 +231,6 @@ end)
 ```
 
 ### fzf-lua
-
 If you use [fzf-lua](https://github.com/ibhagwan/fzf-lua) instead of telescope, the same pickers are available:
 
 ```lua
@@ -528,17 +244,12 @@ end)
 ```
 
 ## Reporting a bug
+To report a bug, please provide the full running debug logs. This may require a bit of back and forth.
 
-To report a bug, please provide the full running debug logs. This may require
-a bit of back and forth.
-
-Please do not request features. We will hold a public discussion on Twitch about
-features, which will be a much better jumping point then a bunch of requests that i have to close down. If you do make a feature request ill just shut it down instantly.
+Please do not request features. We will hold a public discussion on Twitch about features, which will be a much better jumping point than a bunch of requests that I have to close down. If you do make a feature request, I'll just shut it down instantly.
 
 ### The logs
-To get the _last_ run's logs execute `:lua require("99").view_logs()`.
+To get the last run's logs execute `:lua require("99").view_logs()`.
 
-### Dont forget
-If there are secrets or other information in the logs you want to be removed make
-sure that you delete the `query` printing. This will likely contain information you may not want to share.
-
+### Don't forget
+If there are secrets or other information in the logs you want to be removed, make sure to delete the `query` printing. This will likely contain information you may not want to share.
