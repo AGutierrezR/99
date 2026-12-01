@@ -465,6 +465,27 @@ function PiProvider._get_default_model()
   return "anthropic/claude-sonnet-4-5"
 end
 
+function PiProvider.fetch_models(callback)
+  vim.system({ "pi", "--list-models" }, { text = true }, function(obj)
+    vim.schedule(function()
+      if obj.code ~= 0 then
+        callback(nil, "Failed to fetch models from pi")
+        return
+      end
+      local models = {}
+      for _, line in ipairs(vim.split(obj.stdout, "\\n", { trimempty = true })) do
+        if not line:match("^provider%s") then
+          local provider_name, model = line:match("^(%S+)%s+(%S+)")
+          if provider_name and model then
+            table.insert(models, provider_name .. "/" .. model)
+          end
+        end
+      end
+      callback(models, nil)
+    end)
+  end)
+end
+
 return {
   BaseProvider = BaseProvider,
   OpenCodeProvider = OpenCodeProvider,
