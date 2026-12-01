@@ -328,6 +328,13 @@ function CopilotProvider._get_default_model()
   return "github-copilot/claude-sonnet-5"
 end
 
+--- @param callback fun(models: string[], err: string|nil): nil
+function CopilotProvider.fetch_models(callback)
+  -- Copilot CLI doesn't have a built-in models listing command.
+  -- Fall back to default models so the picker can open.
+  callback({ "auto", "github-copilot/gpt-5.6-luna", "github-copilot/claude-sonnet-5" }, nil)
+end
+
 --- @class CursorAgentProvider : _99.Providers.BaseProvider
 local CursorAgentProvider = setmetatable({}, { __index = BaseProvider })
 
